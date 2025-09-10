@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Student Forum with Replies and Verification</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #eef2f7;
+    }
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+    h2 {
+      text-align: center;
+      color: #2a5298;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0 20px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 20px;
+      background-color: #2a5298;
+      border: none;
+      color: white;
+      font-size: 14px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #1e3c72;
+    }
+    .link {
+      text-align: center;
+      margin-top: 10px;
+      color: #2a5298;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .hidden {
+      display: none;
+    }
+    .post {
+      background: #f9f9f9;
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 15px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .reply {
+      margin-top: 10px;
+      padding-left: 20px;
+      border-left: 2px solid #ccc;
+    }
+    .logout-btn {
+      background-color: #dc3545;
+      margin-top: 20px;
+    }
+    .reply-box {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login Section -->
+  <div class="container" id="login-section">
+    <h2>Login</h2>
+    <input type="email" id="login-email" placeholder="Email" />
+    <input type="password" id="login-password" placeholder="Password" />
+    <button onclick="initiateLogin()">Login</button>
+    <div class="link" onclick="showRegister()">Don't have an account? Register</div>
+  </div>
+
+  <!-- Register Section -->
+  <div class="container hidden" id="register-section">
+    <h2>Create Account</h2>
+    <input type="text" id="reg-username" placeholder="Username" />
+    <input type="text" id="reg-name" placeholder="Full Name" />
+    <input type="email" id="reg-email" placeholder="Email (23kb1aXXXX@nbkrist.org)" />
+    <input type="password" id="reg-password" placeholder="Password" />
+    <input type="text" id="reg-branch" placeholder="Branch" />
+    <button onclick="register()">Register</button>
+    <div class="link" onclick="showLogin()">Already have an account? Login</div>
+  </div>
+
+  <!-- Verification Code Section -->
+  <div class="container hidden" id="verification-section">
+    <h2>Email Verification</h2>
+    <p>A verification code has been sent to your email.</p>
+    <input type="text" id="verification-code" placeholder="Enter verification code" />
+    <button onclick="verifyCode()">Verify</button>
+  </div>
+
+  <!-- Forum Section -->
+  <div class="container hidden" id="forum-section">
+    <h2>Student Forum</h2>
+    <div><strong>Welcome, <span id="user-name"></span> (<span id="user-branch"></span>)</strong></div>
+    <textarea id="post-content" placeholder="Write your message..."></textarea>
+    <button onclick="addPost()">Post</button>
+    <div id="posts" style="margin-top: 20px;"></div>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <script>
+    let currentUser = null;
+    const users = [];
+    const posts = [];
+    let loginUser = null;
+    let generatedCode = "";
+
+    function showLogin() {
+      document.getElementById("register-section").classList.add("hidden");
+      document.getElementById("verification-section").classList.add("hidden");
+      document.getElementById("forum-section").classList.add("hidden");
+      document.getElementById("login-section").classList.remove("hidden");
+    }
+
+    function showRegister() {
+      document.getElementById("login-section").classList.add("hidden");
+      document.getElementById("verification-section").classList.add("hidden");
+      document.getElementById("forum-section").classList.add("hidden");
+      document.getElementById("register-section").classList.remove("hidden");
+    }
+
+    function showForum() {
+      document.getElementById("login-section").classList.add("hidden");
+      document.getElementById("register-section").classList.add("hidden");
+      document.getElementById("verification-section").classList.add("hidden");
+      document.getElementById("forum-section").classList.remove("hidden");
+      document.getElementById("user-name").textContent = currentUser.name;
+      document.getElementById("user-branch").textContent = currentUser.branch;
+      renderPosts();
+    }
+
+    function register() {
+      const username = document.getElementById("reg-username").value.trim();
+      const name = document.getElementById("reg-name").value.trim();
+      const email = document.getElementById("reg-email").value.trim();
+      const password = document.getElementById("reg-password").value;
+      const branch = document.getElementById("reg-branch").value.trim();
+
+      const emailPattern = /^23kb1a\d{4}@nbkrist\.org$/;
+
+      if (!username || !name || !email || !password || !branch) {
+        alert("Please fill in all fields.");
+        return;
+      }
+
+      if (!emailPattern.test(email)) {
+        alert("Email must be in the format 23kb1aXXXX@nbkrist.org (XXXX = 4 digits)");
+        return;
+      }
+
+      if (users.find(u => u.email === email)) {
+        alert("User already exists.");
+        return;
+      }
+
+      users.push({ username, name, email, password, branch });
+      alert("Registration successful. Please log in.");
+      showLogin();
+    }
+
+    function initiateLogin() {
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
+
+      const user = users.find(u => u.email === email && u.password === password);
+      if (!user) {
+        alert("Invalid email or password.");
+        return;
+      }
+
+      // Generate a 6-digit code and simulate sending it
+      generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
+      alert(`Verification code (simulated): ${generatedCode}`);
+
+      loginUser = user;
+
+      document.getElementById("login-section").classList.add("hidden");
+      document.getElementById("verification-section").classList.remove("hidden");
+    }
+
+    function verifyCode() {
+      const code = document.getElementById("verification-code").value.trim();
+      if (code === generatedCode) {
+        currentUser = loginUser;
+        showForum();
+      } else {
+        alert("Incorrect verification code.");
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById("post-content").value = "";
+      document.getElementById("posts").innerHTML = "";
+      showLogin();
+    }
+
+    function addPost() {
+      const content = document.getElementById("post-content").value.trim();
+      if (!content) return;
+
+      const post = {
+        id: Date.now(),
+        user: currentUser.name,
+        branch: currentUser.branch,
+        content: content,
+        replies: []
+      };
+      posts.unshift(post);
+      document.getElementById("post-content").value = "";
+      renderPosts();
+    }
+
+    function addReply(postId, textareaId) {
+      const replyContent = document.getElementById(textareaId).value.trim();
+      if (!replyContent) return;
+
+      const post = posts.find(p => p.id === postId);
+      if (post) {
+        post.replies.push({
+          user: currentUser.name,
+          content: replyContent
+        });
+        renderPosts();
+      }
+    }
+
+    function renderPosts() {
+      const container = document.getElementById("posts");
+      container.innerHTML = "";
+
+      posts.forEach(post => {
+        const postDiv = document.createElement("div");
+        postDiv.className = "post";
+        postDiv.innerHTML = `
+          <strong>${post.user} (${post.branch})</strong><br>${post.content}
+          <div class="reply-box">
+            <textarea id="reply-${post.id}" placeholder="Reply to this post..."></textarea>
+            <button onclick="addReply(${post.id}, 'reply-${post.id}')">Reply</button>
+          </div>
+        `;
+
+        post.replies.forEach(reply => {
+          const replyDiv = document.createElement("div");
+          replyDiv.className = "reply";
+          replyDiv.innerHTML = `<strong>${reply.user}:</strong> ${reply.content}`;
+          postDiv.appendChild(replyDiv);
+        });
+
+        container.appendChild(postDiv);
+      });
+    }
+  </script>
+
+</body>
+</html>
+
